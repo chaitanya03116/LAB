@@ -1,70 +1,134 @@
+
 #include <stdio.h>
+#include <string.h>
 
 int main()
 {
-    int a[12] = {0};
-    int i, p1, p2, p4, p8;
+    int data[9] = {0};
+    int code[20] = {0};
+    int received[20] = {0};
+    int n, r = 0, total;
+    int i, j, k, pos;
+    int syndrome = 0;
+    char ch;
 
-    printf("Enter 7 data bits:\n");
+    printf("Enter an ASCII character: ");
+    scanf(" %c", &ch);
 
-    for(i = 1; i <= 11; i++)
+    printf("Choose ASCII size (7 or 8 bits): ");
+    scanf("%d", &n);
+
+    if (n != 7 && n != 8)
     {
-        if(i != 1 && i != 2 &&
-           i != 4 && i != 8)
+        printf("Invalid choice!\n");
+        return 1;
+    }
+
+    // Find number of parity bits
+    while ((1 << r) < n + r + 1)
+        r++;
+
+    total = n + r;
+
+    // Convert character into binary data bits
+    for (i = 1; i <= n; i++)
+        data[i] = ((unsigned char)ch >> (n - i)) & 1;
+
+    // Place data bits in non-parity positions
+    j = 1;
+
+    for (i = 1; i <= total; i++)
+    {
+        if ((i & (i - 1)) != 0)
         {
-            scanf("%d", &a[i]);
+            code[i] = data[j++];
         }
     }
 
-    // Calculate parity bits
-    a[1] = a[3] ^ a[5] ^ a[7] ^ a[9] ^ a[11];
+    // Calculate even parity bits
+    for (i = 0; i < r; i++)
+    {
+        pos = 1 << i;
 
-    a[2] = a[3] ^ a[6] ^ a[7] ^ a[10] ^ a[11];
+        for (j = 1; j <= total; j++)
+        {
+            if (j & pos)
+                code[pos] ^= code[j];
+        }
+    }
 
-    a[4] = a[5] ^ a[6] ^ a[7];
+    printf("\nGenerated Hamming Code: ");
 
-    a[8] = a[9] ^ a[10] ^ a[11];
+    for (i = 1; i <= total; i++)
+        printf("%d", code[i]);
 
-    printf("Hamming Code: ");
+    // Copy generated code
+    for (i = 1; i <= total; i++)
+        received[i] = code[i];
 
-    for(i = 1; i <= 11; i++)
-        printf("%d", a[i]);
+    printf("\nEnter error position (0 for no error): ");
+    scanf("%d", &pos);
 
-    printf("\n");
+    if (pos >= 1 && pos <= total)
+        received[pos] ^= 1;
 
-    // Introduce an error
-    printf("Enter error position (0 for no error): ");
-    scanf("%d", &i);
+    printf("\nReceived Code: ");
 
-    if(i >= 1 && i <= 11)
-        a[i] = a[i] ^ 1;
+    for (i = 1; i <= total; i++)
+        printf("%d", received[i]);
 
     // Calculate syndrome
-    p1 = a[1] ^ a[3] ^ a[5] ^ a[7] ^ a[9] ^ a[11];
-
-    p2 = a[2] ^ a[3] ^ a[6] ^ a[7] ^ a[10] ^ a[11];
-
-    p4 = a[4] ^ a[5] ^ a[6] ^ a[7];
-
-    p8 = a[8] ^ a[9] ^ a[10] ^ a[11];
-
-    int error = p1 + 2*p2 + 4*p4 + 8*p8;
-
-    if(error != 0)
+    for (i = 0; i < r; i++)
     {
-        printf("Error at position: %d\n", error);
+        int parity = 0;
+        pos = 1 << i;
 
-        a[error] = a[error] ^ 1;
+        for (j = 1; j <= total; j++)
+        {
+            if (j & pos)
+                parity ^= received[j];
+        }
 
-        printf("Corrected Code: ");
+        syndrome += parity * pos;
+    }
 
-        for(i = 1; i <= 11; i++)
-            printf("%d", a[i]);
+    if (syndrome == 0)
+    {
+        printf("\nNo error detected.\n");
+    }
+    else if (syndrome <= total)
+    {
+        printf("\nError detected at position: %d\n", syndrome);
+
+        received[syndrome] ^= 1;
+
+        printf("Error corrected successfully!\n");
     }
     else
     {
-        printf("No Error Detected\n");
+        printf("\nInvalid syndrome. Error cannot be corrected.\n");
+        return 1;
     }
+
+    printf("Corrected Code: ");
+
+    for (i = 1; i <= total; i++)
+        printf("%d", received[i]);
+
+    // Extract original data bits
+    j = 1;
+    unsigned char result = 0;
+
+    for (i = 1; i <= total; i++)
+    {
+        if ((i & (i - 1)) != 0)
+        {
+            result = (result << 1) | received[i];
+            j++;
+        }
+    }
+
+    printf("\nRecovered ASCII Character: %c\n", result);
 
     return 0;
 }
